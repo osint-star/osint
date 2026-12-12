@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OSINT Framework — Dark Tree & 20 Search Tools</title>
+<style>
+  :root {
+    --bg: #0c0d10;
+    --panel: #13151a;
+    --panel2: #1b1e26;
+    --border: #2a2f3a;
+    --text: #e4e7ec;
+    --muted: #8b92a0;
+    --accent: #4ea8de;
+    --cat: #c084fc;
+    --tool: #4ade80;
+    --warn: #fbbf24;
+    --line: #4b5563;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .title {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: var(--text);
+  }
+  .badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--tool);
+    white-space: nowrap;
+  }
+  .target-row {
+    display: flex;
+    gap: 6px;
+  }
+  .target-row input {
+    flex: 1;
+    min-width: 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    outline: none;
+  }
+  .target-row input:focus { border-color: var(--accent); }
+  .btn {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary {
+    background: #2563eb;
+    border-color: #3b82f6;
+    color: #fff;
+  }
+
+  main {
+    flex: 1;
+    padding: 10px 12px 72px;
+    display: flex;
+    flex-direction: column;
+  }
+  .view { display: none; flex: 1; flex-direction: column; }
+  .view.active { display: flex; }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .controls input {
+    flex: 1;
+    min-width: 170px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    outline: none;
+  }
+  .controls input:focus { border-color: var(--accent); }
+
+  .canvas-wrap {
+    flex: 1;
+    min-height: 460px;
+    background: #0e1014;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: auto;
+    position: relative;
+  }
+  svg#osintSvg {
+    display: block;
+    background: #0e1014;
+  }
+  .link-path {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 1.5;
+    opacity: 0.85;
+  }
+  .node-g { cursor: pointer; }
+  .node-circle {
+    fill: var(--bg);
+    stroke-width: 2;
+  }
+  .node-circle.root { stroke: var(--accent); fill: var(--accent); }
+  .node-circle.cat { stroke: var(--cat); }
+  .node-circle.tool { stroke: var(--tool); }
+  .node-label {
+    font-size: 12px;
+    fill: var(--text);
+    dominant-baseline: central;
+    user-select: none;
+  }
+  .node-label.root { fill: var(--accent); font-weight: 800; }
+  .node-label.cat { fill: #f3e8ff; font-weight: 700; }
+  .node-label.tool:hover { fill: var(--tool); }
+  .node-tag-txt {
+    font-size: 9px;
+    fill: var(--warn);
+    font-weight: 700;
+    dominant-baseline: central;
+    user-select: none;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 10px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .card h3 { font-size: 13px; color: var(--accent); }
+  textarea {
+    width: 100%;
+    min-height: 150px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 10px;
+    border-radius: 6px;
+    font-family: monospace;
+    font-size: 12px;
+    resize: vertical;
+    outline: none;
+  }
+  .out-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 360px;
+    overflow: auto;
+  }
+
+  nav.bottom-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    display: flex;
+    padding: 6px 4px;
+    gap: 4px;
+    z-index: 30;
+  }
+  .nav-btn {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--muted);
+    padding: 6px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+  .nav-btn.active { color: var(--accent); background: var(--panel2); }
+
+  .toast {
+    position: fixed;
+    bottom: 62px;
+    right: 12px;
+    background: var(--tool);
+    color: #052e16;
+    font-weight: 800;
+    padding: 7px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: 0.2s;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="top-bar">
+    <div class="title">OSINT FRAMEWORK // 20 SEARCH TOOLS</div>
+    <div class="badge" id="targetBadge">Цель не задана</div>
+  </div>
+  <div class="target-row">
+    <input type="text" id="targetInput" placeholder="Введи ник, email, домен, IP, телефон, фото-URL или кошелёк..." oninput="onTargetInput()">
+    <button class="btn primary" onclick="quickRun()">Поиск</button>
+    <button class="btn" onclick="saveTargetNote()">+ Заметка</button>
+  </div>
+</header>
+
+<main>
+  <section id="treeSec" class="view active">
+    <div class="controls">
+      <input type="text" id="searchBox" placeholder="Поиск по 20 функциям и веткам..." oninput="renderGraph()">
+      <button class="btn" onclick="expandAll(true)">Развернуть ветки</button>
+      <button class="btn" onclick="expandAll(false)">Свернуть ветки</button>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap">
+      <svg id="osintSvg"></svg>
+    </div>
+  </section>
+
+  <section id="apiSec" class="view">
+    <div class="controls">
+      <button class="btn primary" onclick="autoApiProbe()">Запустить API по цели</button>
+      <button class="btn" onclick="copyText(document.getElementById('apiOut').textContent)">Копировать</button>
+      <button class="btn" onclick="addNote('API:\n' + document.getElementById('apiOut').textContent)">В заметки</button>
+    </div>
+    <div class="out-box" id="apiOut">Выбери API-узел в ветке или нажми «Запустить API по цели».</div>
+  </section>
+
+  <section id="parseSec" class="view">
+    <div class="grid">
+      <div class="card">
+        <h3>Входной текст / Логи</h3>
+        <textarea id="rawIn" placeholder="Вставь сюда текст с IP, доменами, почтами, ссылками или @никами..."></textarea>
+        <div class="controls" style="margin:0;">
+          <button class="btn primary" onclick="runParse('all')">Извлечь всё</button>
+          <button class="btn" onclick="runParse('ip')">IP</button>
+          <button class="btn" onclick="runParse('domain')">Домены</button>
+          <button class="btn" onclick="runParse('email')">Email</button>
+          <button class="btn" onclick="runParse('user')">@Ники</button>
+          <button class="btn" onclick="runBase64()">Base64</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Результат</h3>
+        <textarea id="rawOut" readonly></textarea>
+        <div class="controls" style="margin:0;">
+          <button class="btn primary" onclick="copyText(document.getElementById('rawOut').value)">Копировать</button>
+          <button class="btn" onclick="firstToTarget()">1-ю в Цель</button>
+          <button class="btn" onclick="addNote('Парсер:\n' + document.getElementById('rawOut').value)">В заметки</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="notesSec" class="view">
+    <div class="card">
+      <h3>Нотатки по цели (сохраняются в браузере)</h3>
+      <textarea id="notesTxt" style="min-height:260px;" oninput="persistNotes()"></textarea>
+      <div class="controls" style="margin:0;">
+        <button class="btn primary" onclick="exportTxt()">Скачать .TXT</button>
+        <button class="btn" onclick="clearAllNotes()">Очистить</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-bar">
+  <button class="nav-btn active" onclick="showSec('treeSec', this)">Ветка (20)</button>
+  <button class="nav-btn" onclick="showSec('apiSec', this)">Live API</button>
+  <button class="nav-btn" onclick="showSec('parseSec', this)">Парсер</button>
+  <button class="nav-btn" onclick="showSec('notesSec', this)">Нотатки</button>
+</nav>
+
+<div class="toast" id="toast">Готово</div>
+
+<script>
+const TREE = {
+  id: "root",
+  name: "OSINT Framework",
+  type: "root",
+  open: true,
+  children: [
+    {
+      id: "c_user",
+      name: "Ники и Профили",
+      type: "cat",
+      open: true,
+      children: [
+        { id: "t1", name: "1. Google точный ник", type: "tool", tag: "DORK", act: q => gQuery('"' + stripAt(q) + '"') },
+        { id: "t2", name: "2. WhatsMyName поиск", type: "tool", tag: "WEB", act: q => openUrl('https://whatsmyname.app/?q=' + enc(stripAt(q))) },
+        { id: "t3", name: "3. GitHub профиль API", type: "tool", tag: "API", act: q => apiGitHub(stripAt(q)) },
+        { id: "t4", name: "4. Reddit упоминания", type: "tool", tag: "DORK", act: q => gQuery('site:reddit.com "' + stripAt(q) + '"') },
+        { id: "t5", name: "5. Соцсети и форумы", type: "tool", tag: "DORK", act: q => gQuery('"' + stripAt(q) + '" (site:vk.com OR site:x.com OR site:instagram.com OR site:tiktok.com)') }
+      ]
+    },
+    {
+      id: "c_msg",
+      name: "Мессенджеры и Телефон",
+      type: "cat",
+      open: false,
+      children: [
+        { id: "t6", name: "6. Telegram посты (t.me)", type: "tool", tag: "DORK", act: q => gQuery('site:t.me "' + stripAt(q) + '"') },
+        { id: "t7", name: "7. Telegram по номеру", type: "tool", tag: "URL", act: q => openUrl('https://t.me/+' + digitsOnly(q)) },
+        { id: "t8", name: "8. WhatsApp чат по номеру", type: "tool", tag: "URL", act: q => openUrl('https://wa.me/' + digitsOnly(q)) },
+        { id: "t9", name: "9. Номер во всех форматах", type: "tool", tag: "DORK", act: q => gQuery('"' + digitsOnly(q) + '" OR "' + q + '"') }
+      ]
+    },
+    {
+      id: "c_mail",
+      name: "Email и Утечки",
+      type: "cat",
+      open: false,
+      children: [
+        { id: "t10", name: "10. HaveIBeenPwned", type: "tool", tag: "WEB", act: q => openUrl('https://haveibeenpwned.com/account/' + enc(q)) },
+        { id: "t11", name: "11. Пасты и текстовые дампы", type: "tool", tag: "DORK", act: q => gQuery('"' + q + '" (site:pastebin.com OR site:rentry.co OR filetype:txt OR filetype:sql)') },
+        { id: "t12", name: "12. Поиск по логину почты", type: "tool", tag: "DORK", act: q => gQuery('"' + q.split('@')[0] + '"') }
+      ]
+    },
+    {
+      id: "c_dom",
+      name: "Домены, DNS и Архив",
+      type: "cat",
+      open: false,
+      children: [
+        { id: "t13", name: "13. DNS записи (DoH API)", type: "tool", tag: "API", act: q => apiDNS(cleanDom(q)) },
+        { id: "t14", name: "14. SSL поддомены (crt.sh)", type: "tool", tag: "API", act: q => apiCRT(cleanDom(q)) },
+        { id: "t15", name: "15. Wayback Machine архив", type: "tool", tag: "WEB", act: q => openUrl('https://web.archive.org/web/*/' + enc(cleanDom(q))) },
+        { id: "t16", name: "16. Конфиги, логи и админки", type: "tool", tag: "DORK", act: q => gQuery('site:' + cleanDom(q) + ' (ext:env OR ext:log OR ext:bak OR inurl:admin OR inurl:login)') }
+      ]
+    },
+    {
+      id: "c_ip",
+      name: "IP, Фото и Крипта",
+      type: "cat",
+      open: false,
+      children: [
+        { id: "t17", name: "17. IP гео, ASN и ISP (API)", type: "tool", tag: "API", act: q => apiIP(q) },
+        { id: "t18", name: "18. Shodan и репутация IP", type: "tool", tag: "WEB", act: q => openUrl('https://www.shodan.io/host/' + enc(q)) },
+        { id: "t19", name: "19. Поиск фото по URL (Яндекс)", type: "tool", tag: "URL", act: q => openUrl('https://yandex.ru/images/search?rpt=imageview&url=' + enc(q)) },
+        { id: "t20", name: "20. Криптокошелёк (Blockchair)", type: "tool", tag: "WEB", act: q => openUrl('https://blockchair.com/search?q=' + enc(q)) }
+      ]
+    }
+  ]
+};
+
+function enc(s) { return encodeURIComponent(s); }
+function stripAt(s) { return s.replace(/^@/, '').trim(); }
+function digitsOnly(s) { return s.replace(/\D/g, ''); }
+function cleanDom(s) { return s.replace(/^https?:\/\//i, '').split('/')[0].split('?')[0].trim(); }
+function openUrl(u) { window.open(u, '_blank'); }
+function gQuery(q) { openUrl('https://www.google.com/search?q=' + enc(q)); }
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+function detectKind(v) {
+  if (!v) return "Цель не задана";
+  if (/^(\d{1,3}\.){3}\d{1,3}$/.test(v)) return "IPv4";
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "Email";
+  if (/^\+?\d[\d\s\-()]{6,}$/.test(v)) return "Телефон";
+  if (/^https?:\/\//i.test(v)) return "URL";
+  if (/^([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$/.test(v)) return "Домен";
+  return "Ник / Запрос";
+}
+
+function onTargetInput() {
+  const v = document.getElementById('targetInput').value.trim();
+  document.getElementById('targetBadge').textContent = detectKind(v);
+}
+
+function expandAll(val) {
+  function setOpen(n) {
+    if (n.children) {
+      n.open = val;
+      n.children.forEach(setOpen);
+    }
+  }
+  setOpen(TREE);
+  renderGraph();
+}
+
+function filterTreeData(node, term) {
+  if (!term) return node;
+  const matchSelf = node.name.toLowerCase().includes(term);
+  if (!node.children) return matchSelf ? node : null;
+  const kids = node.children.map(c => filterTreeData(c, term)).filter(Boolean);
+  if (matchSelf || kids.length > 0) {
+    return Object.assign({}, node, { open: true, children: kids });
+  }
+  return null;
+}
+
+function renderGraph() {
+  const svg = document.getElementById('osintSvg');
+  svg.innerHTML = '';
+  const term = document.getElementById('searchBox').value.toLowerCase().trim();
+  const rootData = filterTreeData(TREE, term) || TREE;
+
+  const rowH = 34;
+  const colW = 195;
+  const leaves = [];
+
+  function layout(node, depth) {
+    const visibleChildren = (node.open && node.children && node.children.length) ? node.children : [];
+    node._depth = depth;
+    if (!visibleChildren.length) {
+      node._y = leaves.length * rowH + 28;
+      node._x = 24 + depth * colW;
+      leaves.push(node);
+      return node._y;
+    }
+    const childYs = visibleChildren.map(ch => layout(ch, depth + 1));
+    node._y = (childYs[0] + childYs[childYs.length - 1]) / 2;
+    node._x = 24 + depth * colW;
+    node._kids = visibleChildren;
+    return node._y;
+  }
+
+  layout(rootData, 0);
+
+  const maxDepth = Math.max(2, ...getAllNodes(rootData).map(n => n._depth));
+  const width = Math.max(540, 120 + (maxDepth + 1) * colW + 170);
+  const height = Math.max(440, leaves.length * rowH + 56);
+  svg.setAttribute('width', width);
+  svg.setAttribute('height', height);
+
+  function getAllNodes(n) {
+    let arr = [n];
+    if (n._kids) n._kids.forEach(k => { arr = arr.concat(getAllNodes(k)); });
+    return arr;
+  }
+
+  const all = getAllNodes(rootData);
+
+  // Кривые Безье как в оригинальном OSINT Framework
+  all.forEach(n => {
+    if (!n._kids) return;
+    n._kids.forEach(k => {
+      const x1 = n._x + 7;
+      const y1 = n._y;
+      const x2 = k._x - 7;
+      const y2 = k._y;
+      const mx = (x1 + x2) / 2;
+      const d = `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('class', 'link-path');
+      svg.appendChild(path);
+    });
+  });
+
+  // Узлы и подписи
+  all.forEach(n => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'node-g');
+
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', n._x);
+    circle.setAttribute('cy', n._y);
+    circle.setAttribute('r', n.type === 'root' ? 6 : 5);
+    circle.setAttribute('class', 'node-circle ' + n.type);
+    g.appendChild(circle);
+
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('x', n._x + 12);
+    text.setAttribute('y', n._y);
+    text.setAttribute('class', 'node-label ' + n.type);
+    text.textContent = n.name;
+    g.appendChild(text);
+
+    if (n.tag) {
+      const tag = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      tag.setAttribute('x', n._x + 12 + n.name.length * 6.8 + 8);
+      tag.setAttribute('y', n._y);
+      tag.setAttribute('class', 'node-tag-txt');
+      tag.textContent = n.tag;
+      g.appendChild(tag);
+    }
+
+    g.onclick = () => {
+      if (n.children && n.children.length) {
+        n.open = !n.open;
+        renderGraph();
+      } else if (n.act) {
+        const q = document.getElementById('targetInput').value.trim();
+        if (!q) {
+          toast("Сначала введи цель вверху!");
+          document.getElementById('targetInput').focus();
+          return;
+        }
+        n.act(q);
+      }
+    };
+
+    svg.appendChild(g);
+  });
+}
+
+function showSec(id, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (btn) btn.classList.add('active');
+  else {
+    const i = [...document.querySelectorAll('.view')].findIndex(v => v.id === id);
+    if (i >= 0) document.querySelectorAll('.nav-btn')[i].classList.add('active');
+  }
+}
+
+function setApiOut(txt) {
+  showSec('apiSec', null);
+  document.getElementById('apiOut').textContent = txt;
+}
+
+async function apiIP(ip) {
+  setApiOut("Запрос IP " + ip + "...");
+  try {
+    const r = await fetch('https://ipwho.is/' + enc(ip));
+    const d = await r.json();
+    setApiOut(JSON.stringify({
+      ip: d.ip, country: d.country, city: d.city,
+      isp: d.connection && d.connection.isp,
+      asn: d.connection && d.connection.asn,
+      coords: d.latitude + ", " + d.longitude
+    }, null, 2));
+  } catch (e) { setApiOut("Ошибка: " + e.message); }
+}
+
+async function apiDNS(dom) {
+  setApiOut("Запрос DNS " + dom + "...");
+  try {
+    const res = {};
+    for (const t of ['A', 'AAAA', 'MX', 'NS', 'TXT']) {
+      const r = await fetch('https://dns.google/resolve?name=' + enc(dom) + '&type=' + t);
+      const j = await r.json();
+      res[t] = (j.Answer || []).map(x => x.data);
+    }
+    setApiOut(JSON.stringify(res, null, 2));
+  } catch (e) { setApiOut("Ошибка: " + e.message); }
+}
+
+async function apiCRT(dom) {
+  setApiOut("Поиск поддоменов " + dom + "...");
+  try {
+    const r = await fetch('https://crt.sh/?q=%25.' + enc(dom) + '&output=json');
+    const arr = await r.json();
+    const subs = [...new Set(arr.flatMap(x => String(x.name_value).split('\n')).map(s => s.trim().toLowerCase()).filter(Boolean))].sort();
+    setApiOut("Поддоменов: " + subs.length + "\n\n" + subs.join('\n'));
+  } catch (e) { setApiOut("Ошибка crt.sh / CORS"); }
+}
+
+async function apiGitHub(u) {
+  setApiOut("Запрос GitHub " + u + "...");
+  try {
+    const r = await fetch('https://api.github.com/users/' + enc(u));
+    const d = await r.json();
+    setApiOut(JSON.stringify({
+      login: d.login, name: d.name, bio: d.bio,
+      location: d.location, blog: d.blog,
+      repos: d.public_repos, created_at: d.created_at
+    }, null, 2));
+  } catch (e) { setApiOut("Ошибка: " + e.message); }
+}
+
+function autoApiProbe() {
+  const q = document.getElementById('targetInput').value.trim();
+  if (!q) return toast("Введи цель!");
+  const k = detectKind(q);
+  if (k === "IPv4") return apiIP(q);
+  if (k === "Домен" || k === "URL") return apiDNS(cleanDom(q));
+  if (k === "Email") return apiDNS(q.split('@')[1]);
+  return apiGitHub(stripAt(q));
+}
+
+function quickRun() {
+  const q = document.getElementById('targetInput').value.trim();
+  if (!q) return toast("Введи цель в поле!");
+  gQuery('"' + stripAt(q) + '"');
+}
+
+const RX = {
+  ip: /\b(?:\d{1,3}\.){3}\d{1,3}\b/g,
+  email: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g,
+  domain: /\b(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}\b/g,
+  user: /@[a-zA-Z0-9_]{3,32}/g
+};
+
+function runParse(m) {
+  const txt = document.getElementById('rawIn').value;
+  let items = [];
+  if (m === 'all') Object.values(RX).forEach(r => { items = items.concat(txt.match(r) || []); });
+  else items = txt.match(RX[m]) || [];
+  document.getElementById('rawOut').value = [...new Set(items)].join('\n');
+}
+
+function runBase64() {
+  try {
+    document.getElementById('rawOut').value = decodeURIComponent(escape(atob(document.getElementById('rawIn').value.trim())));
+  } catch (e) { toast("Ошибка Base64"); }
+}
+
+function firstToTarget() {
+  const first = document.getElementById('rawOut').value.split('\n')[0]?.trim();
+  if (!first) return;
+  document.getElementById('targetInput').value = first;
+  onTargetInput();
+  toast("Цель: " + first);
+}
+
+function addNote(block) {
+  if (!block.trim()) return;
+  const el = document.getElementById('notesTxt');
+  el.value += (el.value ? '\n\n' : '') + '[' + new Date().toLocaleString('ru-RU') + ']\n' + block.trim();
+  persistNotes();
+  toast("Сохранено в нотатки");
+}
+
+function saveTargetNote() {
+  const q = document.getElementById('targetInput').value.trim();
+  if (!q) return toast("Введи цель!");
+  addNote("Цель: " + q + " (" + detectKind(q) + ")");
+}
+
+function persistNotes() {
+  localStorage.setItem('osint_20_notes', document.getElementById('notesTxt').value);
+}
+
+function loadSavedNotes() {
+  document.getElementById('notesTxt').value = localStorage.getItem('osint_20_notes') || '';
+}
+
+function clearAllNotes() {
+  if (!confirm("Очистить нотатки?")) return;
+  document.getElementById('notesTxt').value = '';
+  persistNotes();
+}
+
+function exportTxt() {
+  const b = new Blob([document.getElementById('notesTxt').value], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b);
+  a.download = 'osint_notes.txt';
+  a.click();
+}
+
+function copyText(t) {
+  navigator.clipboard.writeText(t);
+  toast("Скопировано");
+}
+
+renderGraph();
+loadSavedNotes();
+</script>
+</body>
+</html>
