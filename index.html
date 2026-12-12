@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OSINT Hub — Dark Tree & Workspace</title>
+<style>
+  :root {
+    --bg: #080a0e;
+    --panel: #0e1218;
+    --panel2: #151b24;
+    --border: #232b38;
+    --text: #e2e8f0;
+    --muted: #7c8798;
+    --accent: #38bdf8;
+    --green: #22c55e;
+    --purple: #a855f7;
+    --orange: #f59e0b;
+    --red: #ef4444;
+    --line: #2f3b4f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+  }
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .brand {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: var(--text);
+  }
+  .brand span { color: var(--accent); }
+  .pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--green);
+    white-space: nowrap;
+  }
+  .target-bar {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .target-bar input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    outline: none;
+    min-width: 0;
+  }
+  .target-bar input:focus { border-color: var(--accent); }
+  .btn {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary {
+    background: #0ea5e9;
+    border-color: #38bdf8;
+    color: #06121c;
+    font-weight: 700;
+  }
+  .btn.primary:hover { background: #38bdf8; }
+  .btn.danger { border-color: rgba(239,68,68,0.45); color: #fca5a5; }
+
+  main {
+    flex: 1;
+    padding: 10px 12px 76px;
+    display: flex;
+    flex-direction: column;
+  }
+  .view { display: none; flex: 1; flex-direction: column; }
+  .view.active { display: flex; }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+    align-items: center;
+  }
+  .filter-input {
+    flex: 1;
+    min-width: 180px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    outline: none;
+  }
+  .filter-input:focus { border-color: var(--accent); }
+
+  /* Горизонтальная ветка в стиле OSINT Framework */
+  .tree-viewport {
+    flex: 1;
+    min-height: 430px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: auto;
+    padding: 20px 16px;
+    position: relative;
+  }
+  .mm-tree {
+    display: inline-flex;
+    align-items: center;
+    min-width: max-content;
+  }
+  .mm-node-row {
+    display: flex;
+    align-items: center;
+  }
+  .mm-children {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin-left: 36px;
+    position: relative;
+  }
+  .mm-children::before {
+    content: "";
+    position: absolute;
+    left: -36px;
+    top: 50%;
+    width: 18px;
+    height: 2px;
+    background: var(--line);
+  }
+  .mm-branch {
+    display: flex;
+    align-items: center;
+    position: relative;
+    padding: 4px 0;
+  }
+  .mm-branch::before {
+    content: "";
+    position: absolute;
+    left: -18px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--line);
+  }
+  .mm-branch:first-child::before { top: 50%; }
+  .mm-branch:last-child::before { bottom: 50%; }
+  .mm-branch:only-child::before { display: none; }
+  .mm-branch > .mm-node-row::before {
+    content: "";
+    width: 18px;
+    height: 2px;
+    background: var(--line);
+    flex-shrink: 0;
+  }
+  .mm-node {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    transition: 0.15s;
+  }
+  .mm-node::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  .mm-node:hover { border-color: var(--accent); transform: translateX(2px); }
+  .mm-node.root {
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 800;
+    background: #0c1926;
+  }
+  .mm-node.root::before { background: var(--accent); }
+  .mm-node.cat {
+    border-color: rgba(168, 85, 247, 0.55);
+    color: #e9d5ff;
+    font-weight: 700;
+  }
+  .mm-node.cat::before { border-color: var(--purple); }
+  .mm-node.tool::before { border-color: var(--green); }
+  .mm-node.tool:hover { border-color: var(--green); color: #bbf7d0; }
+  .mm-tag {
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--orange);
+    font-weight: 800;
+  }
+  .mm-collapsed > .mm-children { display: none; }
+  .mm-hidden { display: none !important; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 10px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .card h3 {
+    font-size: 13px;
+    color: var(--accent);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  textarea {
+    width: 100%;
+    min-height: 150px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 10px;
+    border-radius: 6px;
+    font-family: monospace;
+    font-size: 12px;
+    resize: vertical;
+    outline: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+  .dork-item {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 9px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .dork-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #fbbf24;
+    flex: 1;
+  }
+  .console-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 360px;
+    overflow: auto;
+    color: #cbd5e1;
+  }
+
+  nav.bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-around;
+    padding: 6px 4px;
+    z-index: 40;
+  }
+  .nav-btn {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--muted);
+    padding: 6px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+  .nav-btn.active {
+    color: var(--accent);
+    background: var(--panel2);
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 64px;
+    right: 12px;
+    background: var(--green);
+    color: #052e16;
+    font-weight: 800;
+    padding: 7px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: 0.2s;
+    z-index: 60;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="top-row">
+    <div class="brand">OSINT<span>.HUB</span> // DARK TREE</div>
+    <div class="pill" id="targetKind">Цель не задана</div>
+  </div>
+  <div class="target-bar">
+    <input type="text" id="targetInput" placeholder="Цель: ник, email, домен, IP, телефон или крипта..." oninput="onTargetChange()">
+    <button class="btn primary" onclick="quickCheck()">Проверить</button>
+    <button class="btn" onclick="sendTargetToNotes()">+ Заметка</button>
+  </div>
+</header>
+
+<main>
+  <section id="treeTab" class="view active">
+    <div class="toolbar">
+      <input type="text" class="filter-input" id="treeSearch" placeholder="Фильтр по веткам и инструментам..." oninput="filterTree()">
+      <button class="btn" onclick="toggleBranches(false)">Развернуть</button>
+      <button class="btn" onclick="toggleBranches(true)">Свернуть</button>
+    </div>
+    <div class="tree-viewport" id="treeViewport"></div>
+  </section>
+
+  <section id="apiTab" class="view">
+    <div class="toolbar">
+      <button class="btn primary" onclick="runAutoApi()">Опросить API по цели</button>
+      <button class="btn" onclick="copyElementText('apiOutput')">Копировать</button>
+      <button class="btn" onclick="sendApiToNotes()">В досье</button>
+    </div>
+    <div class="console-box" id="apiOutput">Введи цель в верхней строке (IP, домен, email или ник GitHub) и нажми «Опросить API по цели».</div>
+  </section>
+
+  <section id="dorksTab" class="view">
+    <div class="grid" id="dorksGrid"></div>
+  </section>
+
+  <section id="parserTab" class="view">
+    <div class="grid">
+      <div class="card">
+        <h3>Входной текст / Логи</h3>
+        <textarea id="rawText" placeholder="Вставь сюда текст с IP, почтами, доменами, ссылками или @никами..."></textarea>
+        <div class="toolbar" style="margin:0;">
+          <button class="btn primary" onclick="extractItems('all')">Извлечь всё</button>
+          <button class="btn" onclick="extractItems('ip')">IP</button>
+          <button class="btn" onclick="extractItems('email')">Email</button>
+          <button class="btn" onclick="extractItems('domain')">Домены</button>
+          <button class="btn" onclick="extractItems('user')">@Ники</button>
+          <button class="btn" onclick="decodeBase64()">Base64</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Результат <span id="parsedBadge" style="color:var(--green); font-size:11px;">0</span></h3>
+        <textarea id="parsedText" readonly></textarea>
+        <div class="toolbar" style="margin:0;">
+          <button class="btn primary" onclick="copyElementValue('parsedText')">Копировать</button>
+          <button class="btn" onclick="firstParsedToTarget()">1-ю в Цель</button>
+          <button class="btn" onclick="parsedToNotes()">В досье</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="notesTab" class="view">
+    <div class="card">
+      <h3>Нотатки и лог проверок <span style="font-size:11px; color:var(--muted);">Автосохранение</span></h3>
+      <textarea id="notesArea" style="min-height:260px;" placeholder="Сюда автоматически попадают цели, ответы API и списки из парсера, а также можно писать заметки вручную..." oninput="saveNotes()"></textarea>
+      <div class="toolbar" style="margin:0;">
+        <button class="btn primary" onclick="downloadNotes()">Скачать .TXT</button>
+        <button class="btn" onclick="copyElementValue('notesArea')">Копировать всё</button>
+        <button class="btn danger" onclick="clearNotes()">Очистить</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" onclick="switchTab('treeTab', this)">Ветка</button>
+  <button class="nav-btn" onclick="switchTab('apiTab', this)">Live API</button>
+  <button class="nav-btn" onclick="switchTab('dorksTab', this)">Dorks</button>
+  <button class="nav-btn" onclick="switchTab('parserTab', this)">Парсер</button>
+  <button class="nav-btn" onclick="switchTab('notesTab', this)">Нотатки</button>
+</nav>
+
+<div class="toast" id="toast">Готово</div>
+
+<script>
+const TREE_CONFIG = {
+  name: "OSINT",
+  type: "root",
+  children: [
+    {
+      name: "Ники и Соцсети",
+      type: "cat",
+      children: [
+        { name: "Google точный поиск", tag: "DORK", run: q => searchGoogle('"' + q.replace(/^@/, '') + '"') },
+        { name: "Telegram (t.me)", tag: "DORK", run: q => searchGoogle('site:t.me "' + q.replace(/^@/, '') + '"') },
+        { name: "VK упоминания", tag: "DORK", run: q => searchGoogle('site:vk.com "' + q.replace(/^@/, '') + '"') },
+        { name: "GitHub профиль (API)", tag: "API", run: q => checkGitHub(q.replace(/^@/, '')) },
+        { name: "WhatsMyName", tag: "WEB", run: q => openLink('https://whatsmyname.app/?q=' + enc(q.replace(/^@/, ''))) }
+      ]
+    },
+    {
+      name: "Email и Утечки",
+      type: "cat",
+      children: [
+        { name: "Пасты и текстовые дампы", tag: "DORK", run: q => searchGoogle('"' + q + '" (site:pastebin.com OR filetype:txt OR filetype:sql)') },
+        { name: "Поиск по логину до @", tag: "DORK", run: q => searchGoogle('"' + q.split('@')[0] + '"') },
+        { name: "Have I Been Pwned", tag: "WEB", run: q => openLink('https://haveibeenpwned.com/account/' + enc(q)) },
+        { name: "Epieos", tag: "WEB", run: q => openLink('https://epieos.com/?q=' + enc(q)) }
+      ]
+    },
+    {
+      name: "Домены и DNS",
+      type: "cat",
+      children: [
+        { name: "DNS записи (DoH API)", tag: "API", run: q => checkDNS(cleanDomain(q)) },
+        { name: "SSL поддомены (crt.sh)", tag: "API", run: q => checkSubdomains(cleanDomain(q)) },
+        { name: "Wayback Machine", tag: "WEB", run: q => openLink('https://web.archive.org/web/*/' + enc(cleanDomain(q))) },
+        { name: "Конфиги и админки (.env/login)", tag: "DORK", run: q => searchGoogle('site:' + cleanDomain(q) + ' (inurl:admin OR inurl:login OR ext:env OR ext:log)') }
+      ]
+    },
+    {
+      name: "IP-адреса",
+      type: "cat",
+      children: [
+        { name: "Гео, провайдер и ASN (API)", tag: "API", run: q => checkIP(q) },
+        { name: "Shodan", tag: "WEB", run: q => openLink('https://www.shodan.io/host/' + enc(q)) },
+        { name: "AbuseIPDB", tag: "WEB", run: q => openLink('https://www.abuseipdb.com/check/' + enc(q)) },
+        { name: "BGP.HE", tag: "WEB", run: q => openLink('https://bgp.he.net/ip/' + enc(q)) }
+      ]
+    },
+    {
+      name: "Телефон",
+      type: "cat",
+      children: [
+        { name: "WhatsApp (wa.me)", tag: "URL", run: q => openLink('https://wa.me/' + cleanDigits(q)) },
+        { name: "Telegram (t.me/+)", tag: "URL", run: q => openLink('https://t.me/+' + cleanDigits(q)) },
+        { name: "Поиск форматов номера", tag: "DORK", run: q => searchGoogle('"' + cleanDigits(q) + '" OR "' + q + '"') }
+      ]
+    },
+    {
+      name: "Крипта",
+      type: "cat",
+      children: [
+        { name: "Blockchair", tag: "WEB", run: q => openLink('https://blockchair.com/search?q=' + enc(q)) },
+        { name: "Tronscan (TRC20)", tag: "WEB", run: q => openLink('https://tronscan.org/#/address/' + enc(q)) },
+        { name: "Etherscan (ERC20)", tag: "WEB", run: q => openLink('https://etherscan.io/address/' + enc(q)) }
+      ]
+    }
+  ]
+};
+
+function enc(s) { return encodeURIComponent(s); }
+function cleanDomain(s) { return s.replace(/^https?:\/\//i, '').split('/')[0].split('?')[0].trim(); }
+function cleanDigits(s) { return s.replace(/\D/g, ''); }
+function openLink(u) { window.open(u, '_blank'); }
+function searchGoogle(q) { openLink('https://www.google.com/search?q=' + enc(q)); }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+function detectTarget(val) {
+  if (!val) return "Цель не задана";
+  if (/^(\d{1,3}\.){3}\d{1,3}$/.test(val)) return "IPv4";
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return "Email";
+  if (/^0x[a-fA-F0-9]{40}$/.test(val)) return "ETH / EVM";
+  if (/^T[a-zA-Z0-9]{33}$/.test(val)) return "TRON";
+  if (/^\+?\d[\d\s\-()]{6,}$/.test(val)) return "Телефон";
+  if (/^(https?:\/\/)?([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}/.test(val)) return "Домен / URL";
+  return "Ник / Запрос";
+}
+
+function onTargetChange() {
+  const val = document.getElementById('targetInput').value.trim();
+  document.getElementById('targetKind').textContent = detectTarget(val);
+  renderDorks(val || "example");
+}
+
+function renderTree(node, isRoot) {
+  const wrap = document.createElement('div');
+  wrap.className = isRoot ? 'mm-tree' : 'mm-branch';
+
+  const row = document.createElement('div');
+  row.className = 'mm-node-row';
+
+  const el = document.createElement('div');
+  el.className = 'mm-node ' + node.type;
+  el.textContent = node.name;
+
+  const hasChildren = Array.isArray(node.children) && node.children.length > 0;
+  if (hasChildren) {
+    const caret = document.createElement('span');
+    caret.style.color = '#7c8798';
+    caret.textContent = '▸';
+    el.appendChild(caret);
+    el.onclick = (e) => {
+      e.stopPropagation();
+      wrap.classList.toggle('mm-collapsed');
+    };
+  } else {
+    if (node.tag) {
+      const badge = document.createElement('span');
+      badge.className = 'mm-tag';
+      badge.textContent = node.tag;
+      el.appendChild(badge);
+    }
+    el.onclick = (e) => {
+      e.stopPropagation();
+      const target = document.getElementById('targetInput').value.trim();
+      if (!target) {
+        showToast("Сначала введи цель вверху!");
+        document.getElementById('targetInput').focus();
+        return;
+      }
+      node.run(target);
+    };
+  }
+
+  row.appendChild(el);
+  wrap.appendChild(row);
+
+  if (hasChildren) {
+    const kids = document.createElement('div');
+    kids.className = 'mm-children';
+    node.children.forEach(child => kids.appendChild(renderTree(child, false)));
+    wrap.appendChild(kids);
+  }
+  return wrap;
+}
+
+function toggleBranches(collapse) {
+  document.querySelectorAll('#treeViewport .mm-branch').forEach(br => {
+    const isCat = br.querySelector(':scope > .mm-node-row > .mm-node.cat');
+    if (isCat) {
+      if (collapse) br.classList.add('mm-collapsed');
+      else br.classList.remove('mm-collapsed');
+    }
+  });
+}
+
+function filterTree() {
+  const q = document.getElementById('treeSearch').value.toLowerCase().trim();
+  const branches = document.querySelectorAll('#treeViewport .mm-branch');
+  if (!q) {
+    branches.forEach(b => b.classList.remove('mm-hidden'));
+    return;
+  }
+  toggleBranches(false);
+  branches.forEach(b => {
+    const match = b.innerText.toLowerCase().includes(q);
+    if (match) b.classList.remove('mm-hidden');
+    else b.classList.add('mm-hidden');
+  });
+}
+
+function switchTab(tabId, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  if (btn) {
+    btn.classList.add('active');
+  } else {
+    const idx = [...document.querySelectorAll('.view')].findIndex(v => v.id === tabId);
+    if (idx >= 0) document.querySelectorAll('.nav-btn')[idx].classList.add('active');
+  }
+}
+
+function setApiText(text) {
+  switchTab('apiTab', null);
+  document.getElementById('apiOutput').textContent = text;
+}
+
+async function checkIP(ip) {
+  setApiText("Запрос данных по IP " + ip + "...");
+  try {
+    const r = await fetch('https://ipwho.is/' + enc(ip));
+    const d = await r.json();
+    if (!d.success) return setApiText("Ошибка API: " + (d.message || "не удалось получить данные"));
+    setApiText(JSON.stringify({
+      ip: d.ip,
+      country: d.country,
+      city: d.city,
+      isp: d.connection && d.connection.isp,
+      org: d.connection && d.connection.org,
+      asn: d.connection && d.connection.asn,
+      coords: d.latitude + ", " + d.longitude
+    }, null, 2));
+  } catch (err) {
+    setApiText("Ошибка запроса: " + err.message);
+  }
+}
+
+async function checkDNS(domain) {
+  setApiText("Запрос DNS для " + domain + "...");
+  try {
+    const out = {};
+    for (const type of ['A', 'AAAA', 'MX', 'NS', 'TXT']) {
+      const r = await fetch('https://dns.google/resolve?name=' + enc(domain) + '&type=' + type);
+      const j = await r.json();
+      out[type] = (j.Answer || []).map(item => item.data);
+    }
+    setApiText(JSON.stringify(out, null, 2));
+  } catch (err) {
+    setApiText("Ошибка DNS: " + err.message);
+  }
+}
+
+async function checkSubdomains(domain) {
+  setApiText("Поиск SSL-поддоменов для " + domain + "...");
+  try {
+    const r = await fetch('https://crt.sh/?q=%25.' + enc(domain) + '&output=json');
+    const arr = await r.json();
+    const subs = [...new Set(arr.flatMap(x => String(x.name_value).split('\n')).map(s => s.trim().toLowerCase()).filter(Boolean))].sort();
+    setApiText("Найдено уникальных имён: " + subs.length + "\n\n" + subs.join('\n'));
+  } catch (err) {
+    setApiText("crt.sh не ответил или заблокировал запрос из браузера.");
+  }
+}
+
+async function checkGitHub(user) {
+  setApiText("Запрос профиля GitHub: " + user + "...");
+  try {
+    const r = await fetch('https://api.github.com/users/' + enc(user));
+    const d = await r.json();
+    if (d.message === "Not Found") return setApiText("Пользователь GitHub не найден.");
+    setApiText(JSON.stringify({
+      login: d.login,
+      name: d.name,
+      bio: d.bio,
+      location: d.location,
+      blog: d.blog,
+      public_repos: d.public_repos,
+      followers: d.followers,
+      created_at: d.created_at
+    }, null, 2));
+  } catch (err) {
+    setApiText("Ошибка GitHub API: " + err.message);
+  }
+}
+
+function runAutoApi() {
+  const q = document.getElementById('targetInput').value.trim();
+  if (!q) return showToast("Сначала введи цель вверху!");
+  const kind = detectTarget(q);
+  if (kind === "IPv4") return checkIP(q);
+  if (kind === "Домен / URL") return checkDNS(cleanDomain(q));
+  if (kind === "Email") return checkDNS(q.split('@')[1]);
+  return checkGitHub(q.replace(/^@/, ''));
+}
+
+function quickCheck() {
+  const q = document.getElementById('targetInput').value.trim();
+  if (!q) return showToast("Введи цель в поле!");
+  const kind = detectTarget(q);
+  if (kind === "IPv4" || kind === "Домен / URL" || kind === "Email") {
+    runAutoApi();
+  } else {
+    searchGoogle('"' + q.replace(/^@/, '') + '"');
+  }
+}
+
+function renderDorks(target) {
+  const clean = target.replace(/^@/, '');
+  const dom = cleanDomain(target);
+  const list = [
+    '"' + clean + '"',
+    'site:t.me "' + clean + '"',
+    'site:vk.com "' + clean + '"',
+    '"' + clean + '" (filetype:txt OR filetype:sql OR filetype:csv)',
+    'site:' + dom + ' (inurl:admin OR inurl:login OR ext:env OR ext:log)'
+  ];
+  const grid = document.getElementById('dorksGrid');
+  grid.innerHTML = '';
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = '<h3>Поисковые операторы для цели</h3>';
+  list.forEach(dork => {
+    const row = document.createElement('div');
+    row.className = 'dork-item';
+    const span = document.createElement('span');
+    span.className = 'dork-text';
+    span.textContent = dork;
+    const bCopy = document.createElement('button');
+    bCopy.className = 'btn';
+    bCopy.textContent = 'Копия';
+    bCopy.onclick = () => copyText(dork);
+    const bGo = document.createElement('button');
+    bGo.className = 'btn primary';
+    bGo.textContent = 'Поиск';
+    bGo.onclick = () => searchGoogle(dork);
+    row.append(span, bCopy, bGo);
+    card.appendChild(row);
+  });
+  grid.appendChild(card);
+}
+
+const PATTERNS = {
+  ip: /\b(?:\d{1,3}\.){3}\d{1,3}\b/g,
+  email: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g,
+  domain: /\b(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}\b/g,
+  user: /@[a-zA-Z0-9_]{3,32}/g
+};
+
+function extractItems(mode) {
+  const src = document.getElementById('rawText').value;
+  let found = [];
+  if (mode === 'all') {
+    Object.values(PATTERNS).forEach(rx => { found = found.concat(src.match(rx) || []); });
+  } else if (PATTERNS[mode]) {
+    found = src.match(PATTERNS[mode]) || [];
+  }
+  const uniq = [...new Set(found.map(x => x.trim()))];
+  document.getElementById('parsedText').value = uniq.join('\n');
+  document.getElementById('parsedBadge').textContent = uniq.length;
+}
+
+function decodeBase64() {
+  try {
+    const raw = document.getElementById('rawText').value.trim();
+    const out = decodeURIComponent(escape(atob(raw)));
+    document.getElementById('parsedText').value = out;
+    document.getElementById('parsedBadge').textContent = out.split('\n').length;
+  } catch (err) {
+    showToast("Ошибка Base64");
+  }
+}
+
+function firstParsedToTarget() {
+  const first = document.getElementById('parsedText').value.split('\n')[0]?.trim();
+  if (!first) return;
+  document.getElementById('targetInput').value = first;
+  onTargetChange();
+  showToast("Цель: " + first);
+}
+
+function appendToNotes(block) {
+  if (!block.trim()) return;
+  const area = document.getElementById('notesArea');
+  const stamp = new Date().toLocaleString('ru-RU');
+  area.value += (area.value ? '\n\n' : '') + '[' + stamp + ']\n' + block.trim();
+  saveNotes();
+  showToast("Добавлено в нотатки");
+}
+
+function sendTargetToNotes() {
+  const q = document.getElementById('targetInput').value.trim();
+  if (!q) return showToast("Введи цель!");
+  appendToNotes("Цель: " + q + " (" + detectTarget(q) + ")");
+}
+
+function sendApiToNotes() {
+  const txt = document.getElementById('apiOutput').textContent;
+  const q = document.getElementById('targetInput').value.trim() || "target";
+  appendToNotes("API [" + q + "]:\n" + txt);
+}
+
+function parsedToNotes() {
+  appendToNotes("Парсер:\n" + document.getElementById('parsedText').value);
+}
+
+function saveNotes() {
+  localStorage.setItem('osint_dark_notes', document.getElementById('notesArea').value);
+}
+
+function loadNotes() {
+  document.getElementById('notesArea').value = localStorage.getItem('osint_dark_notes') || '';
+}
+
+function clearNotes() {
+  if (!confirm("Очистить все нотатки?")) return;
+  document.getElementById('notesArea').value = '';
+  saveNotes();
+}
+
+function downloadNotes() {
+  const blob = new Blob([document.getElementById('notesArea').value], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'osint_notes.txt';
+  a.click();
+}
+
+function copyText(txt) {
+  navigator.clipboard.writeText(txt);
+  showToast("Скопировано");
+}
+
+function copyElementValue(id) {
+  copyText(document.getElementById(id).value);
+}
+
+function copyElementText(id) {
+  copyText(document.getElementById(id).textContent);
+}
+
+document.getElementById('treeViewport').appendChild(renderTree(TREE_CONFIG, true));
+renderDorks("example");
+loadNotes();
+</script>
+</body>
+</html>
